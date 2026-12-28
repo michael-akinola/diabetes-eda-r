@@ -51,8 +51,11 @@ knitr::kable(s[c("symptom", "gap_pp_rows", "gap_pp_profiles", "change")],
 ```{r}
 #| fig-alt: "Both classes have broad overlapping age distributions."
 plot_age(u)
-aggregate(Age ~ class, u, function(x) c(median = median(x), IQR = IQR(x))) |>
-  knitr::kable()
+ages <- split(u$Age, u$class)
+age_summary <- data.frame(Class = names(ages),
+                          Median = vapply(ages, median, numeric(1)),
+                          IQR = vapply(ages, IQR, numeric(1)))
+knitr::kable(age_summary, row.names = FALSE)
 ```
 
 The two age distributions overlap. The age bands below provide a descriptive comparison at a round cut point, without implying a clinical threshold. Each profile contributes to one gender group and one age group.
