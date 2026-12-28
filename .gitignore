@@ -18,3 +18,5 @@ diabetes_data_upload.csv
 # Operating system files
 .DS_Store
 Thumbs.db
+
+/results/
