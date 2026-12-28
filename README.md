@@ -1,42 +1,64 @@
-# Early-stage diabetes data exploration in R
+# Early-stage diabetes | Which symptom gaps survive repeated records?
 
-How often did records in each class report the same symptoms? In the [UCI dataset](https://archive.ics.uci.edu/dataset/529/early+stage+diabetes+risk+prediction+dataset), 320 of 520 records were labelled positive (61.5%). Ages ranged from 16 to 90, with a median of 47.5.
+[![Check R analysis](https://github.com/michael-akinola/diabetes-eda-r/actions/workflows/check.yml/badge.svg)](https://github.com/michael-akinola/diabetes-eda-r/actions/workflows/check.yml)
 
-[Walk through the analysis](analysis.ipynb) · [View the original coursework and saved plots](Diabetes_Data_EDA_in_R.ipynb)
+**Polyuria and polydipsia show the largest differences between recorded classes under both weighting schemes.** The [UCI hospital sample](https://archive.ics.uci.edu/dataset/529/early) contains 520 rows but only 251 distinct profiles. Before using these associations in another study, establish how repeat observations and class labels were recorded.
 
-## Which symptoms differed most?
+[Report source](reports/diabetes_eda.qmd) · [Methods](docs/methodology.md) · [Data dictionary](docs/data_dictionary.md) · [Source and integrity](data/README.md) · [R notebook](analysis.ipynb)
 
-| Symptom | Positive (320) | Negative (200) | Gap in percentage points | Gap counting each profile once |
+## What changes when each profile counts once?
+
+Of 520 questionnaire records, 320 were positive and 200 negative. Among distinct profiles, the counts were 173 and 78. A profile matches on age, recorded gender and all 14 indicators. There are no patient IDs to distinguish repeated submissions from people with the same answers.
+
+| Indicator | Positive rows reporting Yes | Negative rows reporting Yes | Row gap | Profile gap |
 | --- | ---: | ---: | ---: | ---: |
-| Polyuria | 75.9% | 7.5% | +68.4 | +67.0 |
-| Polydipsia | 70.3% | 4.0% | +66.3 | +64.2 |
-| Sudden weight loss | 58.8% | 14.5% | +44.2 | +39.7 |
-| Partial paresis | 60.0% | 16.0% | +44.0 | +38.7 |
+| Polyuria | 75.9% | 7.5% | +68.4 pp | +67.0 pp |
+| Polydipsia | 70.3% | 4.0% | +66.3 pp | +64.2 pp |
+| Weakness | 68.1% | 43.5% | +24.6 pp | +15.6 pp |
+| Genital thrush | 25.9% | 16.5% | +9.4 pp | +18.3 pp |
 
-Each percentage uses the records in its class as the denominator. Gaps use unrounded rates. Polyuria was recorded in 243 positive and 15 negative rows. Itching showed little difference (48.1% versus 49.5%).
+Gaps subtract the negative-class percentage from the positive-class percentage before rounding. Weighting changes the weakness gap by nine percentage points. Reporting both estimates makes this sensitivity visible.
 
-Only **251 distinct profiles** appear across the 16 predictors. Each profile has a consistent class label. Patient identifiers are unavailable, so the reason for repetition is unknown. Counting each profile once changes the weighting, but the same four symptoms retain the largest absolute gaps. These comparisons describe this sample and cannot establish causes or individual risk.
+![Class percentages for all 14 indicators, ordered by absolute gap](figures/prevalence.png)
 
-## Reproduce the results
+## What survives adjustment?
 
-From the repository root with R 4.x installed, run
+Among distinct profiles, the odds of reporting polyuria were about 42 times higher in the positive class after adjustment for age and gender. The wide 95% interval (15.5 to 113.6) shows how imprecise the magnitude is. The regressions describe reporting odds. They do not estimate a person's probability of diabetes.
+
+![Forest plot of reporting odds ratios and pointwise 95% intervals](figures/forest.png)
+
+Ten of 14 **marginal** Fisher tests met a 5% Benjamini-Hochberg threshold. These tests answer a separate question from the adjusted estimates above. Both analyses assume independent profiles, which the available fields cannot establish.
+
+## Where is the evidence thin?
+
+Only 11 negative profiles were recorded as female, and none reported either leading symptom. One changed response would move that subgroup percentage by 9.1 points. Avoid subgroup rankings. The single hospital in Sylhet, Bangladesh, also limits how far these observations travel.
+
+[Age distributions](figures/age.png) · [Subgroup gaps](figures/groups.png) · [Indicator correlations](figures/heatmap.png)
+
+**Next research decision.** Audit recruitment, repeat visits and whether questionnaire responses informed the class label. Seek an independent sample with adequate subgroup coverage. This exploratory project makes no clinical decisions and trains no classifier.
+
+## Reproduce the analysis
+
+Download the **diabetes-eda** artifact from a [successful Actions run](https://github.com/michael-akinola/diabetes-eda-r/actions/workflows/check.yml) for the self-contained HTML report, six CSV tables, PDF figures and R session details.
+
+From the repository root, base R alone runs the analysis and smoke tests. The loader downloads UCI data unless the original CSV is present locally.
 
 ```sh
 Rscript tests.R
 Rscript run.R
 ```
 
-Both scripts use base R and standard R libraries. Each downloads the UCI archive over HTTPS if absent locally. For offline use, extract `diabetes_data_upload.csv` into the repository root. The checks expect the original 520-row schema, class counts and symptom values.
+For the full checks and report, use R 4.5.1 and Quarto 1.7.32. Run the following in an R console from the repository root. The setup restores the renv lock into a local library. On Linux, source installations may require a compiler and libxml2 development headers.
 
-The run writes a chart (`results/symptoms.pdf`), rates for all 14 symptoms (`symptoms.csv` and `distinct.csv` in the same directory), and `results/split.csv` with one-based row numbers in source order. Rerunning replaces these outputs.
+```r
+source("setup.R")
+source("lint.R")
+source("check.R")
+Sys.setenv(R_LIBS_USER = normalizePath(".library"))
+system2("quarto", c("render", "reports/diabetes_eda.qmd", "--execute-dir", shQuote(getwd())))
+```
 
-For interactive use, install Jupyter, then run `install.packages("IRkernel")` and `IRkernel::installspec(user = TRUE)` in R. Open `analysis.ipynb` with the R kernel. The historical notebook retains its original packages and legacy data URL.
-
-## Using the split
-
-Within each class, the script shuffles whole profiles with seed 123 and chooses the cumulative row count closest to 67% along that ordering. Training contains 215 positive and 134 negative records. Testing contains 105 positive and 66 negative records. No identical predictor profile crosses the split.
-
-This is a demonstration split. The descriptive analysis examines all rows. For predictive work, use independent evaluation data and perform feature selection within training folds. No classifier was trained.
+Open `reports/diabetes_eda.html`. The scripts under `R/` share one loader, `analysis.R`. The optional notebook uses IRkernel. The [original coursework](archive/Diabetes_Data_EDA_in_R.ipynb) preserves the historical packages and legacy URL.
 
 ## Credits
 

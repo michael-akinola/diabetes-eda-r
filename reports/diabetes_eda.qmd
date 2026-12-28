@@ -1,0 +1,106 @@
+---
+title: "Which symptom gaps survive repeated records?"
+subtitle: "Early-stage diabetes | Exploratory analysis of the Sylhet sample"
+author: Michael A. Akinola
+format:
+  html:
+    embed-resources: true
+    toc: true
+    theme: cosmo
+    fig-width: 9
+    fig-height: 6
+execute:
+  echo: false
+  error: false
+---
+
+```{r}
+source("analysis.R")
+d <- read_diabetes()
+u <- unique(d)
+a <- associations(d)
+s <- sensitivity(d)
+g <- subgroups(d)
+```
+
+## Executive summary
+
+Polyuria and polydipsia have the largest class differences whether we count all 520 rows or each of the 251 distinct profiles once. Verify how these symptoms entered the questionnaire and how the class was assigned before using the associations in further research. Their overlap could partly reflect the recording process.
+
+The [UCI source](https://archive.ics.uci.edu/dataset/529/early) describes questionnaires from Sylhet Diabetes Hospital, Bangladesh. The 61.5% positive share describes this hospital sample. Referral patterns, questionnaire wording and selection into the sample limit generalisation.
+
+## What changes with weighting?
+
+All 17 fields are complete in the CSV. Matching on age, gender and the 14 indicators leaves 173 positive and 78 negative profiles. Labels agree within every profile. No identifier establishes whether repeated profiles represent duplicate submissions or different people.
+
+```{r}
+#| fig-alt: "Polyuria and polydipsia have the widest differences between class percentages."
+plot_rates(symptom_rates(d))
+```
+
+The table compares positive minus negative percentages. A positive change means the gap increases when each profile counts once. Weakness and genital thrush move in opposite directions. The latter gap almost doubles.
+
+```{r}
+knitr::kable(s[c("symptom", "gap_pp_rows", "gap_pp_profiles", "change")],
+             col.names = c("Indicator", "All rows (pp)", "Profiles (pp)", "Change (pp)"),
+             digits = 1, row.names = FALSE)
+```
+
+## How do the groups differ?
+
+```{r}
+#| fig-alt: "Both classes have broad overlapping age distributions."
+plot_age(u)
+aggregate(Age ~ class, u, function(x) c(median = median(x), IQR = IQR(x))) |>
+  knitr::kable()
+```
+
+The two age distributions overlap. The age bands below provide a descriptive comparison at a round cut point, without implying a clinical threshold. Each profile contributes to one gender group and one age group.
+
+```{r}
+#| fig-alt: "Polyuria and polydipsia gaps exceed 60 points in all four groups."
+plot_groups(g)
+knitr::kable(g[g$symptom %in% c("Polyuria", "Polydipsia"), ],
+             col.names = c("Group", "N+", "N-", "Indicator", "Yes % (+)", "Yes % (-)", "Gap (pp)"),
+             row.names = FALSE)
+```
+
+Neither indicator was reported in the 11 negative female profiles. A single additional Yes among these 11 would shift a gap by 9.1 points. The observed zero gives little information about the underlying frequency. No interaction tests or subgroup rankings are warranted here.
+
+## Which indicators travel together?
+
+```{r}
+#| fig-height: 9
+#| fig-alt: "Polyuria and polydipsia have a positive phi correlation of approximately 0.5."
+plot_heatmap(u)
+```
+
+Phi is the Pearson correlation of two binary indicators. The positive correlation between polyuria and polydipsia means that counting them as independent evidence would overlook their overlap. Pooling classes can itself induce correlation.
+
+## Does adjustment change the interpretation?
+
+One logistic regression per indicator compares the odds of reporting Yes in the positive versus negative class, holding age and recorded gender fixed. The two leading adjusted odds ratios have wide intervals. Odds ratios can be much larger than ratios of percentages when reporting is common.
+
+```{r}
+#| fig-alt: "Age and gender adjusted symptom odds ratios with pointwise 95 percent Wald intervals."
+plot_forest(a)
+tbl <- a
+tbl$p <- format.pval(a$p, digits = 2, eps = 1e-5)
+tbl$q <- format.pval(a$q, digits = 2, eps = 1e-5)
+knitr::kable(tbl, digits = 2, row.names = FALSE,
+             col.names = c("Indicator", "Crude OR", "Adjusted OR", "Low", "High", "Fisher p", "BH q"))
+```
+
+The final two columns refer to **unadjusted** two-sided Fisher tests. After Benjamini-Hochberg correction, `r sum(a$q < .05)` of 14 meet an exploratory 5% threshold. The intervals refer to the adjusted regressions and have no multiplicity correction. All calculations assume independent profiles, which cannot be verified. Sparse cells, correlated indicators, linear age effects and unmeasured differences between groups limit inference.
+
+## Decision and safeguards
+
+Request a data collection audit covering record identifiers, repeat visits, recruitment and timing of symptom and class measurement. Preserve the raw and profile-weighted summaries until the unit of observation is established. Seek an independently recruited sample with adequate subgroup representation before generalising. Avoid individual decisions or clinical scoring from these results.
+
+The example partition keeps matching profiles together. Because the full sample informed this exploration, it cannot provide an independent performance assessment. No predictive model was evaluated.
+
+## Reproducibility
+
+```{r}
+sessionInfo()
+```

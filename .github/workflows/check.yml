@@ -4,14 +4,45 @@ permissions:
   contents: read
 jobs:
   analysis:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      RENV_CONFIG_CACHE_ENABLED: "FALSE"
+      RENV_CONFIG_REPOS_OVERRIDE: https://packagemanager.posit.co/cran/__linux__/noble/2025-10-15
+      R_LIBS_USER: ${{ github.workspace }}/.library
     steps:
       - uses: actions/checkout@v4
       - uses: r-lib/actions/setup-r@v2
-      - name: Download and verify UCI snapshot
+        with:
+          r-version: '4.5.1'
+          use-public-rspm: true
+      - uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: '1.7.32'
+      - name: Verify UCI snapshot
         run: |
           curl -fsSL --retry 3 'https://archive.ics.uci.edu/static/public/529/early+stage+diabetes+risk+prediction+dataset.zip' -o data.zip
           unzip data.zip
           echo "7889d9d0beb7dd1ccc58da99f72763f16afb259b5dbbaa086f8195366ff66137  diabetes_data_upload.csv" | sha256sum -c -
-      - run: Rscript tests.R
+      - uses: actions/cache@v4
+        with:
+          path: .library
+          key: ubuntu24-r451-${{ hashFiles('renv.lock') }}
+      - name: Restore locked packages
+        run: |
+          echo "R_LIBS_USER=$PWD/.library" >> "$GITHUB_ENV"
+          Rscript setup.R
+      - run: Rscript lint.R
+      - run: Rscript check.R
       - run: Rscript run.R
+      - name: Render self-contained report
+        run: |
+          quarto render reports/diabetes_eda.qmd --execute-dir "$PWD"
+          test -s reports/diabetes_eda.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diabetes-eda
+          path: |
+            reports/diabetes_eda.html
+            results/
+          if-no-files-found: error

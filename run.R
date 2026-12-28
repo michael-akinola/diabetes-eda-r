@@ -1,14 +1,13 @@
 source("analysis.R")
 d <- read_diabetes()
-partition <- split_profiles(d)
-print(table(partition, d$class))
-print(summary(d$Age))
-print(symptom_rates(d))
-print(symptom_rates(unique(d)))
 dir.create("results", showWarnings = FALSE)
-write.csv(data.frame(row = seq_len(nrow(d)), partition), "results/split.csv", row.names = FALSE)
-write.csv(symptom_rates(d), "results/symptoms.csv", row.names = FALSE)
-write.csv(symptom_rates(unique(d)), "results/distinct.csv", row.names = FALSE)
-pdf("results/symptoms.pdf", width = 9, height = 6)
-plot_rates(symptom_rates(d))
-dev.off()
+outputs <- list(symptoms = symptom_rates(d), distinct = symptom_rates(unique(d)),
+                sensitivity = sensitivity(d), associations = associations(d),
+                groups = subgroups(d),
+                split = data.frame(row = seq_len(nrow(d)), partition = split_profiles(d)))
+for (name in names(outputs)) {
+  write.csv(outputs[[name]], file.path("results", paste0(name, ".csv")), row.names = FALSE)
+}
+draw_figures(d)
+file.copy("results/prevalence.pdf", "results/symptoms.pdf", overwrite = TRUE)
+capture.output(sessionInfo(), file = "results/session.txt")

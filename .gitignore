@@ -20,3 +20,7 @@ diabetes_data_upload.csv
 Thumbs.db
 
 /results/
+.library/
+.quarto/
+reports/*.html
+reports/*_files/
