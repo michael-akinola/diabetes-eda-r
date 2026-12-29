@@ -6,6 +6,19 @@
 
 [Report source](reports/diabetes_eda.qmd) · [Methods](docs/methodology.md) · [Data dictionary](docs/data_dictionary.md) · [Source and integrity](data/README.md) · [R notebook](analysis.ipynb)
 
+## Step-by-step EDA flow
+
+Start with the [R notebook](analysis.ipynb) for a guided introduction to the exploratory data analysis (EDA). Follow the steps below to see how the results were calculated and what each chart shows.
+
+1. **Understand the data.** Review the [data dictionary](docs/data_dictionary.md), then see how [the import script](R/data_ingestion.R) reads the UCI questionnaire records.
+2. **Check data quality.** The [validation checks](R/data_validation.R) verify the 520 rows, column names, age range and category labels. They also flag missing values and matching profiles with conflicting class labels.
+3. **Check how much repeats matter.** In the [notebook](analysis.ipynb), compare class counts across all 520 records and the 251 distinct profiles. The [methodology](docs/methodology.md) explains why identical answers may come from different people.
+4. **Compare symptom frequencies.** Use [symptom_rates()](R/exploratory_analysis.R) to calculate the percentage reporting each symptom in each class. The [prevalence chart](figures/prevalence.png) shows all records. The [comparison table](#what-changes-when-each-profile-counts-once) shows how the gaps change when each profile counts once.
+5. **Explore patterns across groups.** Compare [age distributions](figures/age.png) and [symptom gaps by subgroup](figures/groups.png). Look for indicators that occur together in the [correlation heatmap](figures/heatmap.png). See the [plotting code](R/visualisation.R) for all three charts.
+6. **Check the adjusted results.** Review the [statistical analysis](R/statistical_analysis.R) and [forest plot](figures/forest.png) to see which symptoms remain associated with the recorded class after accounting for age and gender.
+
+To generate the tables and figures, follow [Reproduce the analysis](#reproduce-the-analysis). The [run script](run.R) also creates a [data split](R/partition.R) that keeps matching profiles together.
+
 ## What changes when each profile counts once?
 
 Of 520 questionnaire records, 320 were positive and 200 negative. Among distinct profiles, the counts were 173 and 78. A profile matches on age, recorded gender and all 14 indicators. There are no patient IDs to distinguish repeated submissions from people with the same answers.
